@@ -12,13 +12,7 @@
   "cloudflare": {
     "bindings": {
       "DOMAIN": {
-        "description": "保留 workers.dev 使用默认地址。填写 Cloudflare 托管的域名（如 example.com）会绑定 docker、ghcr、gcr、quay、k8s 五个子域名，请先确认它们未被占用。"
-      },
-      "DOCKERHUB_USERNAME": {
-        "description": "Docker Hub 用户名。匿名拉取时两项都保留「-」。"
-      },
-      "DOCKERHUB_TOKEN": {
-        "description": "明文会写入 Git 历史。建议保留「-」，部署后用 Secret 设置只读令牌。"
+        "description": "保留 workers.dev 使用默认地址，或填写 Cloudflare 托管的域名（如 example.com）自动绑定 docker、ghcr、gcr、quay、k8s 五个子域名。"
       }
     }
   }

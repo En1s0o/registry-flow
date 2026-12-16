@@ -6,17 +6,28 @@
 
 [![部署到 Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/En1s0o/registry-flow)
 
-点击按钮，登录 Cloudflare 并连接 Git 账号，指定新仓库和 Worker 名称。**保留以下三个默认值即可匿名拉取 Docker Hub 公开镜像。**
+1. 点击按钮，登录 Cloudflare，连接 Git 账号并指定新仓库和 Worker 名称。
+2. 模板只需设置 `DOMAIN`。保留 `workers.dev` 即可使用 Docker Hub。需要五个仓库入口时，填写[自定义域名](#自定义域名)，例如 `example.com`，不带协议、端口或路径。
+3. 保留部署命令 `npm run deploy`，点击 **Deploy**。
 
-| 表单字段 | 默认值 | 何时修改 |
+## 配置 Docker Hub 认证（推荐）
+
+**建议部署后在 Cloudflare 控制台配置 Docker Hub 用户名和只读 Token。** 默认可匿名拉取，但共享出口 IP 的匿名配额可能耗尽，导致 HTTP 429。认证后使用账号的[拉取配额](https://docs.docker.com/docker-hub/usage/pulls/)。
+
+1. 在 Docker Hub [创建个人访问令牌（PAT）](https://docs.docker.com/security/access-tokens/personal-access-tokens/)，权限选择 **Repo Public Read-only**。
+2. 在 Cloudflare 控制台打开 **Workers & Pages → 你的 Worker → 设置 → 变量和机密**，添加下表两项。
+3. 确认两项都已填写，点击 **部署** 保存。后续运行 `npm run deploy` 会保留这两项设置。
+
+| 变量名 | 类型 | 填写内容 |
 | --- | --- | --- |
-| `DOMAIN` | `workers.dev` | 需要五个仓库入口时，填写 Cloudflare 托管的域名，如 `example.com`，不带协议、端口或路径 |
-| `DOCKERHUB_USERNAME` | `-` | 使用 Docker Hub 账号拉取时，填写用户名（明文） |
-| `DOCKERHUB_TOKEN` | `-` | Docker Hub 只读访问令牌（明文），建议保留 `-` |
+| `DOCKERHUB_USERNAME` | 文本（Text） | Docker Hub 用户名 |
+| `DOCKERHUB_TOKEN` | 机密（Secret） | 刚创建的只读 Token |
 
-**三个输入框都是明文，Cloudflare 会把填写的值写入新仓库的 Git 历史。** 建议保留两个 `-`，部署后再通过 [Cloudflare Secret](#账号与访问范围) 配置认证。请勿在表单中填写密码。
+请勿使用账号密码或把 Token 写入 Git。只配置一项会导致 Docker Hub 拉取失败。删除两项即可恢复匿名拉取，其他仓库始终匿名拉取。
 
-表单要求非空。保留部署命令 `npm run deploy`，点击 **Deploy**。
+**启用认证后，所有能访问 Docker Hub 入口的人都会共享账号配额。** 仅供自用时，建议先设置 [`ALLOW_IPS`](#高级配置)。只支持公开仓库的 GET 和 HEAD 请求，不支持推送或私有镜像。
+
+## 拉取镜像
 
 ### 默认地址
 
@@ -30,7 +41,7 @@ docker pull registry-flow.example.workers.dev/hello-world:latest
 
 ### 自定义域名
 
-填写 `example.com` 后，部署脚本会绑定下列五个子域名，关闭默认 `workers.dev` 入口。根域名本身不会被绑定。
+填写由 Cloudflare 托管的域名（如 `example.com`）后，部署脚本会绑定下列五个子域名，关闭默认 `workers.dev` 入口。根域名本身不会被绑定。
 
 | 入口 | 上游 |
 | --- | --- |
@@ -46,17 +57,6 @@ docker pull registry-flow.example.workers.dev/hello-world:latest
 docker pull docker.example.com/hello-world:latest
 docker pull ghcr.example.com/home-assistant/home-assistant:stable
 ```
-
-## 账号与访问范围
-
-表单保留两个 `-` 时，新部署默认匿名拉取。要启用认证，打开 Worker 的「设置 → 变量和机密」，同时添加以下两项并保存部署。
-
-- `DOCKERHUB_USERNAME` 选「文本」，填写 Docker Hub 用户名。
-- `DOCKERHUB_TOKEN` 选「机密」，填写 Docker Hub 只读访问令牌（PAT）。
-
-`npm run deploy` 会跳过 `-`，保留控制台已有的配置。如果在表单中填写了 Token，脚本会将它作为 Secret 上传，但无法清除 Git 历史中的明文。要恢复匿名拉取，确保仓库中两项都为 `-`，并删除控制台中的两项配置。只配置一项会导致 Docker Hub 拉取失败。其他仓库始终匿名拉取。
-
-**启用认证后，所有能访问 Docker Hub 入口的人都会共享账号配额。** 仅供自用时，建议设置 `ALLOW_IPS`。只支持公开仓库的 GET 和 HEAD 请求，不支持推送或私有镜像。
 
 ## 高级配置
 
@@ -84,16 +84,16 @@ npm run deploy
 
 部署脚本读取 [wrangler.toml](wrangler.toml) 中的 `DOMAIN`，也可以使用构建环境变量覆盖，例如 `DOMAIN=example.com npm run deploy`。仅在控制台修改运行时变量不会创建域名绑定。
 
+从旧版升级时，请从 `wrangler.toml` 的 `[vars]` 中删除两项 Docker Hub 配置，包括值为 `-` 的占位项。如果真实 Token 曾提交到 Git，请撤销它并在控制台配置新 Token。
+
 ### 单独维护本地路由
 
-需要自行选择域名和仓库时，将 `wrangler.toml` 复制为 `wrangler.local.toml`。在副本中移除 `DOMAIN`、`DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，在 `[vars]` 之前加入域名绑定，并在末尾添加对应的上游映射。
+需要自行选择域名和仓库时，将 `wrangler.toml` 复制为 `wrangler.local.toml`。在副本中用以下配置替换整个 `[vars]` 段。
 
 ```toml
-# 在 [vars] 之前
 workers_dev = false
 routes = [{ pattern = "docker.example.com", custom_domain = true }]
 
-# 在原有 [vars] 配置之后
 [vars.REGISTRIES]
 "docker.example.com" = "registry-1.docker.io"
 ```

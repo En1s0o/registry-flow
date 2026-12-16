@@ -1,47 +1,29 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { experimental_readRawConfig } from "wrangler";
 import { deploymentDomains } from "./registries.mjs";
 
-function templateArgs(dir) {
+const args = ["deploy"];
+const local = "wrangler.local.toml";
+if (existsSync(local)) {
+  args.push("--config", local);
+} else {
   const { rawConfig } = experimental_readRawConfig({});
-  const input = process.env.DOMAIN ?? rawConfig.vars?.DOMAIN ?? "workers.dev";
-  const { domain, hosts } = deploymentDomains(input);
-  const { DOCKERHUB_TOKEN, ...vars } = rawConfig.vars ?? {};
-  vars.DOMAIN = domain;
-
-  // Don't replace existing dashboard credentials with the form's placeholders.
-  if (vars.DOCKERHUB_USERNAME?.trim() === "-") delete vars.DOCKERHUB_USERNAME;
-  const config = join(dir, "wrangler.json");
-  const args = ["--config", config];
-  writeFileSync(config, JSON.stringify({ ...rawConfig, main: resolve(rawConfig.main), vars }));
-
-  // The form has already written the input to the cloned repo. Keep it out of
-  // Wrangler's plaintext bindings and command line during deployment.
-  const token = DOCKERHUB_TOKEN?.trim();
-  if (token && token !== "-") {
-    const file = join(dir, "secrets.json");
-    writeFileSync(file, JSON.stringify({ DOCKERHUB_TOKEN: token }), { mode: 0o600 });
-    args.push("--secrets-file", file);
+  const vars = rawConfig.vars ?? {};
+  // Older templates may still declare bindings that would overwrite dashboard credentials.
+  if ("DOCKERHUB_USERNAME" in vars || "DOCKERHUB_TOKEN" in vars) {
+    throw new Error("Remove DOCKERHUB_USERNAME and DOCKERHUB_TOKEN from [vars] and configure them in the Cloudflare dashboard.");
   }
+  const { domain, hosts } = deploymentDomains(process.env.DOMAIN ?? vars.DOMAIN ?? "workers.dev");
+  if (domain !== vars.DOMAIN) args.push("--var", "DOMAIN:" + domain);
   for (const host of hosts) args.push("--domain", host);
   console.log("Registry endpoints:", hosts.length ? hosts.join(", ") : "workers.dev");
-  return args;
 }
 
 const cli = new URL("bin/wrangler.js", import.meta.resolve("wrangler/package.json"));
-const local = "wrangler.local.toml";
-const dir = existsSync(local) ? null : mkdtempSync(join(tmpdir(), "registry-flow-"));
-try {
-  const args = dir ? templateArgs(dir) : ["--config", local];
-  const result = spawnSync(process.execPath, [fileURLToPath(cli), "deploy", ...args, ...process.argv.slice(2)], {
-    stdio: "inherit",
-  });
-  if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
-} finally {
-  if (dir) rmSync(dir, { recursive: true, force: true });
-}
+const result = spawnSync(process.execPath, [fileURLToPath(cli), ...args, ...process.argv.slice(2)], {
+  stdio: "inherit",
+});
+if (result.error) throw result.error;
+process.exitCode = result.status ?? 1;

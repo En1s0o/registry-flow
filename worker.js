@@ -122,7 +122,7 @@ function tokenURL(challenge, repo) {
 const transient = status => [502, 503, 504].includes(status);
 class NetworkError extends Error {}
 
-// The deployment form uses "-" for omitted Docker Hub credentials.
+// Older templates used "-" for omitted Docker Hub credentials.
 function dockerCredential(value) {
   const text = value?.trim();
   return text === "-" ? undefined : text;
