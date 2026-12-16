@@ -130,24 +130,6 @@ test("anonymous Bearer challenge, cache per repository and origin, stripped head
 
 const hubAccount = { DOCKERHUB_USERNAME: "example", DOCKERHUB_TOKEN: "mock-pat" };
 
-test("Docker Hub placeholders use the anonymous token exchange and cache", async () => {
-  const path = "/v2/demo/placeholders/manifests/latest";
-  const calls = mock(req => {
-    if (new URL(req.url).hostname === "auth.docker.io") return Response.json({ token: "anonymous" });
-    return req.headers.has("authorization") ? new Response("ok") : challenge();
-  });
-  for (const env of [
-    { DOCKERHUB_USERNAME: "-", DOCKERHUB_TOKEN: "-" },
-    { DOCKERHUB_USERNAME: " - ", DOCKERHUB_TOKEN: " - " },
-    {},
-  ]) {
-    assert.equal((await proxy(path, env)).status, 200);
-  }
-  assert.deepEqual(calls.map(req => req.headers.get("authorization")), [
-    null, null, "Bearer anonymous", "Bearer anonymous", "Bearer anonymous",
-  ]);
-});
-
 function dockerChallenge(i) {
   if (i === 1) return challenge("https://auth.docker.io/token?account=other&scope=registry:catalog:*");
   if (i === 2) return Response.json({ token: "public" });
@@ -253,10 +235,7 @@ test("Docker Hub credentials never follow substituted realms or token redirects"
 
 test("partial and rejected Docker Hub credentials never silently downgrade or expose upstream errors", async () => {
   const calls = mock((req, i) => i <= 3 ? dockerChallenge(i) : new Response("sensitive detail", { status: 401 }));
-  for (const env of [
-    { DOCKERHUB_USERNAME: "example" }, { DOCKERHUB_TOKEN: "mock-pat" },
-    { ...hubAccount, DOCKERHUB_USERNAME: "-" }, { ...hubAccount, DOCKERHUB_TOKEN: " - " },
-  ]) {
+  for (const env of [{ DOCKERHUB_USERNAME: "example" }, { DOCKERHUB_TOKEN: "mock-pat" }]) {
     assert.equal((await proxy(manifest, env)).status, 502);
   }
   assert.equal(calls.length, 0);

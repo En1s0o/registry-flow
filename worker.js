@@ -122,16 +122,10 @@ function tokenURL(challenge, repo) {
 const transient = status => [502, 503, 504].includes(status);
 class NetworkError extends Error {}
 
-// Older templates used "-" for omitted Docker Hub credentials.
-function dockerCredential(value) {
-  const text = value?.trim();
-  return text === "-" ? undefined : text;
-}
-
 function dockerAccount(target, env) {
   if (target.origin !== "https://" + dockerHub) return;
-  const username = dockerCredential(env.DOCKERHUB_USERNAME);
-  const token = dockerCredential(env.DOCKERHUB_TOKEN);
+  const username = env.DOCKERHUB_USERNAME?.trim();
+  const token = env.DOCKERHUB_TOKEN?.trim();
   if (!username && !token) return;
   if (!username || !token || username.includes(":")) throw new UpstreamError("Invalid Docker Hub configuration");
   return { username, token };

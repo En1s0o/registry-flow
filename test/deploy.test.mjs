@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { afterEach } from "node:test";
-import { fileURLToPath } from "node:url";
 import { experimental_readRawConfig } from "wrangler";
+import { deploymentArgs } from "../deploy.mjs";
 import { deploymentDomains } from "../registries.mjs";
 import worker from "../worker.js";
 
 const original = globalThis.fetch;
 afterEach(() => { globalThis.fetch = original; });
 
-test("the public template only prompts for DOMAIN and preserves dashboard variables", () => {
+test("the public template only prompts for DOMAIN and serves workers.dev by default", async () => {
   const { rawConfig } = experimental_readRawConfig({ config: "wrangler.toml" });
   assert.deepEqual(Object.keys(rawConfig.vars), ["DOMAIN"]);
   assert.equal(rawConfig.vars.DOMAIN, "workers.dev");
@@ -22,38 +21,40 @@ test("the public template only prompts for DOMAIN and preserves dashboard variab
   for (const file of [".dev.vars.example", ".env.example"]) {
     assert.equal(existsSync(new URL("../" + file, import.meta.url)), false);
   }
+  const request = new Request("https://registry-flow.example.workers.dev/v2/");
+  assert.equal((await worker.fetch(request, rawConfig.vars)).status, 200);
 });
 
-test("public deployments leave Docker Hub credentials in the dashboard", t => {
+function tempProject(t) {
   const dir = mkdtempSync(join(tmpdir(), "registry-flow-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(join(dir, "worker.js"), "export default { fetch() { return new Response(); } };");
-  const script = fileURLToPath(new URL("../deploy.mjs", import.meta.url));
-  const config = join(dir, "wrangler.toml");
-  copyFileSync(new URL("../wrangler.toml", import.meta.url), config);
-  const preview = () => spawnSync(process.execPath, [script, "--dry-run"], {
-    cwd: dir, encoding: "utf8", env: { ...process.env, DOMAIN: "workers.dev", WRANGLER_SEND_METRICS: "false" },
-  });
-  const result = preview();
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /env\.DOMAIN/);
-  assert.doesNotMatch(result.stdout, /env\.DOCKERHUB_/);
+  return dir;
+}
 
-  // A stale binding in an older checkout could overwrite the dashboard value.
-  for (const key of ["DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN"]) {
-    writeFileSync(config, `[vars]\n${key} = "mock-value"\n`);
-    const stale = preview();
-    assert.notEqual(stale.status, 0);
-    assert.match(stale.stderr, /Cloudflare dashboard/);
-    assert.doesNotMatch(stale.stdout + stale.stderr, /mock-value/);
-  }
+test("only the public config automatically binds domains", t => {
+  const dir = tempProject(t);
+  const config = join(dir, "wrangler.toml");
+  writeFileSync(config, '[vars]\nDOMAIN = "workers.dev"\n');
+  assert.deepEqual(deploymentArgs(dir), ["deploy", "--config", config]);
+  const { hosts } = deploymentDomains("example.com");
+  assert.deepEqual(deploymentArgs(dir, "Example.COM."), [
+    "deploy", "--config", config, "--var", "DOMAIN:example.com",
+    ...hosts.flatMap(host => ["--domain", host]),
+  ]);
+  const local = join(dir, "wrangler.local.toml");
+  writeFileSync(local, "workers_dev = false\n");
+  assert.deepEqual(deploymentArgs(dir, "example.com"), ["deploy", "--config", local]);
 });
 
-test("default template accepts workers.dev and does not bind custom domains", async () => {
-  const { domain, hosts } = deploymentDomains("workers.dev");
-  assert.deepEqual(hosts, []);
-  const url = new URL("https://registry-flow.example.workers.dev/v2/");
-  assert.equal((await worker.fetch(new Request(url), { DOMAIN: domain })).status, 200);
+test("both configs reject Docker Hub credentials without printing their values", t => {
+  for (const file of ["wrangler.toml", "wrangler.local.toml"]) {
+    const dir = tempProject(t);
+    for (const key of ["DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN"]) {
+      writeFileSync(join(dir, file), `[vars]\n${key} = "mock-value"\n`);
+      assert.throws(() => deploymentArgs(dir), error =>
+        error.message.includes("Cloudflare dashboard") && !error.message.includes("mock-value"));
+    }
+  }
 });
 
 test("an owned domain creates exactly five matching registry endpoints", async () => {
