@@ -5,6 +5,7 @@ compatibility_date = "2026-11-17"
 keep_vars = true
 
 [vars]
+DOCKERHUB_USERNAME = "-"
 DOMAIN = "workers.dev"
 
 # Optional. Leave unset for the default public Docker Hub proxy.

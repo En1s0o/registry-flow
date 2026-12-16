@@ -15,10 +15,10 @@
         "description": "保留 workers.dev 使用默认地址。填写 Cloudflare 托管的域名（如 example.com）会绑定 docker、ghcr、gcr、quay、k8s 五个子域名，请先确认它们未被占用。"
       },
       "DOCKERHUB_USERNAME": {
-        "description": "Docker Hub 用户名。匿名拉取时两项都保留「-」。"
+        "description": "用户名将以明文写入新仓库。匿名拉取时两项都保留「-」。"
       },
       "DOCKERHUB_TOKEN": {
-        "description": "只读访问令牌（PAT），请勿填写密码。"
+        "description": "Docker Hub 只读令牌（PAT），请勿填写密码。"
       }
     }
   }

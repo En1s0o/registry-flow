@@ -11,12 +11,12 @@
 | 表单字段 | 默认值 | 何时修改 |
 | --- | --- | --- |
 | `DOMAIN` | `workers.dev` | 需要五个仓库入口时，填写 Cloudflare 托管的域名，如 `example.com`，不带协议、端口或路径 |
-| `DOCKERHUB_USERNAME` | `-` | 使用 Docker Hub 账号拉取时，填写用户名 |
-| `DOCKERHUB_TOKEN` | `-` | 与用户名一起填写 Docker Hub 只读访问令牌（PAT） |
+| `DOCKERHUB_USERNAME` | `-` | 使用 Docker Hub 账号拉取时，填写用户名（明文） |
+| `DOCKERHUB_TOKEN` | `-` | 与用户名一起填写 Docker Hub 只读访问令牌（Secret） |
 
 表单要求非空。匿名拉取时请保留两个 `-`，启用认证时请同时替换两项。保留部署命令 `npm run deploy`，点击 **Deploy**。
 
-Cloudflare 会创建与 Worker 关联的 Git 仓库。域名会写入仓库，建议将新仓库设为私有。用户名和令牌通过 Secret 配置，请勿将真实凭据写入 Git。
+Cloudflare 会将域名和用户名以明文写入新建的 Git 仓库，建议将仓库设为私有。令牌通过 Secret 保存，请勿将真实令牌写入 Git。
 
 ### 默认地址
 
@@ -49,7 +49,7 @@ docker pull ghcr.example.com/home-assistant/home-assistant:stable
 
 ## 账号与访问范围
 
-部署后可在 Worker 的「设置 → 变量和机密」更新两项 Docker Hub Secret。两项都设为 `-` 或都删除即可恢复匿名拉取。只填一项会导致 Docker Hub 拉取失败。其他仓库始终匿名拉取。
+部署后可在新仓库的 `wrangler.toml` 中修改 `DOCKERHUB_USERNAME`，在 Worker 的「设置 → 变量和机密」中更新 `DOCKERHUB_TOKEN`。两项都设为 `-` 即可恢复匿名拉取。只填一项会导致 Docker Hub 拉取失败。其他仓库始终匿名拉取。
 
 **启用认证后，所有能访问 Docker Hub 入口的人都会共享账号配额。** 仅供自用时，建议设置 `ALLOW_IPS`。只支持公开仓库的 GET 和 HEAD 请求，不支持推送或私有镜像。
 

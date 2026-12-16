@@ -9,12 +9,12 @@ import worker from "../worker.js";
 const original = globalThis.fetch;
 afterEach(() => { globalThis.fetch = original; });
 
-test("the public template only prompts for DOMAIN and two prefilled Docker Hub secrets", () => {
+test("the template shows the Docker Hub username as text and keeps only the token secret", () => {
   const { rawConfig } = experimental_readRawConfig({ config: "wrangler.toml" });
-  assert.deepEqual({ ...rawConfig.vars }, { DOMAIN: "workers.dev" });
+  assert.deepEqual({ ...rawConfig.vars }, { DOCKERHUB_USERNAME: "-", DOMAIN: "workers.dev" });
   const secrets = parseEnv(readFileSync(new URL("../.dev.vars.example", import.meta.url), "utf8"));
-  assert.deepEqual(Object.keys(secrets).sort(), ["DOCKERHUB_TOKEN", "DOCKERHUB_USERNAME"]);
-  assert.ok(Object.values(secrets).every(value => value === "-"));
+  assert.deepEqual(Object.keys(secrets), ["DOCKERHUB_TOKEN"]);
+  assert.ok(secrets.DOCKERHUB_TOKEN === "-");
 });
 
 test("default template accepts workers.dev and does not bind custom domains", async () => {

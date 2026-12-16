@@ -122,7 +122,7 @@ function tokenURL(challenge, repo) {
 const transient = status => [502, 503, 504].includes(status);
 class NetworkError extends Error {}
 
-// Cloudflare's deployment form requires a nonempty value for each Secret.
+// The deployment form uses "-" for omitted Docker Hub credentials.
 function dockerCredential(value) {
   const text = value?.trim();
   return text === "-" ? undefined : text;
