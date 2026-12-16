@@ -122,10 +122,16 @@ function tokenURL(challenge, repo) {
 const transient = status => [502, 503, 504].includes(status);
 class NetworkError extends Error {}
 
+// Cloudflare's deployment form requires a nonempty value for each Secret.
+function dockerCredential(value) {
+  const text = value?.trim();
+  return text === "-" ? undefined : text;
+}
+
 function dockerAccount(target, env) {
   if (target.origin !== "https://" + dockerHub) return;
-  const username = env.DOCKERHUB_USERNAME?.trim();
-  const token = env.DOCKERHUB_TOKEN?.trim();
+  const username = dockerCredential(env.DOCKERHUB_USERNAME);
+  const token = dockerCredential(env.DOCKERHUB_TOKEN);
   if (!username && !token) return;
   if (!username || !token || username.includes(":")) throw new UpstreamError("Invalid Docker Hub configuration");
   return { username, token };

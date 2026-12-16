@@ -6,7 +6,6 @@ keep_vars = true
 
 [vars]
 DOMAIN = "workers.dev"
-BUFFER_MODE = "fixed"
 
 # Optional. Leave unset for the default public Docker Hub proxy.
 # ALLOW_IPS = "192.0.2.1,2001:db8::1"
