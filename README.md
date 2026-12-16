@@ -4,13 +4,27 @@
 
 ## 一键部署
 
+点击按钮创建新仓库和 Worker。`DOMAIN` 推荐填写[自定义域名](#自定义域名推荐)，也可保留 `workers.dev`。部署命令保持 `npm run deploy`。
+
 [![部署到 Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/En1s0o/registry-flow)
 
-1. 点击按钮，登录 Cloudflare，连接 Git 账号并指定新仓库和 Worker 名称。
-2. 模板只需设置 `DOMAIN`。**推荐填写[自定义域名](#自定义域名推荐)**，自动绑定五个入口。只用 Docker Hub 时可保留 `workers.dev`。
-3. 保留部署命令 `npm run deploy`，点击 **Deploy**。
+## 从已有 GitHub 仓库部署
 
-使用默认地址时，从 Worker 的「设置 → 域和路由」复制实际域名，替换 `docker pull registry-flow.example.workers.dev/hello-world:latest` 中的域名。
+选择 **Continue with GitHub**，将 **Deploy command** 中的 `npx wrangler deploy` 替换为以下命令之一。
+
+**自定义域名（推荐）**　将 `example.com` 换成你的域名，自动绑定五个入口。
+
+```bash
+DOMAIN=example.com npm run deploy
+```
+
+**默认地址**　未自定义 `DOMAIN` 时使用 `workers.dev`，仅代理 Docker Hub。
+
+```bash
+npm run deploy
+```
+
+在 Worker 的「设置 → 域和路由」查看实际地址，替换 `docker pull registry-flow.example.workers.dev/hello-world:latest` 中的域名。
 
 ## 配置 Docker Hub 认证（推荐）
 
@@ -60,7 +74,7 @@ docker pull ghcr.example.com/home-assistant/home-assistant:stable
 
 使用 Node.js 22.22 或更新版本。先执行 `npm ci` 和 `npm test`，再用 `npm run deploy -- --dry-run` 预演。确认后运行 `npx wrangler login` 和 `npm run deploy`。
 
-部署脚本读取 [wrangler.toml](wrangler.toml) 的 `DOMAIN`，可用 `DOMAIN=example.com npm run deploy` 覆盖。仅修改控制台变量不会创建域名绑定。
+环境变量 `DOMAIN` 优先于 [wrangler.toml](wrangler.toml) 中的值。仅修改 Worker 运行时变量不会创建域名绑定。
 
 手动配置路由时，将 `wrangler.toml` 复制为 `wrangler.local.toml`，用以下内容替换整个 `[vars]` 段。该文件由 Git 忽略，本地部署优先使用它并跳过自动绑定。
 
