@@ -66,6 +66,8 @@ docker pull ghcr.example.com/home-assistant/home-assistant:stable
 
 ## 环境变量
 
+空值选项默认省略。需要时在 Worker 设置中添加，或在 Wrangler 配置的 `[vars]` 中启用对应示例并替换示例值。
+
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `BUFFER_MODE` | `fixed` | 校验完整镜像层的传输长度。设为 `native` 可直接转发上游响应体 |

@@ -6,5 +6,7 @@ keep_vars = true
 
 [vars]
 BUFFER_MODE = "fixed"
-ALLOW_IPS = ""
-EXTRA_UPSTREAM_HOSTS = ""
+
+# Optional. Leave unset for the default public Docker Hub proxy.
+# ALLOW_IPS = "192.0.2.1,2001:db8::1"
+# EXTRA_UPSTREAM_HOSTS = "registry.example.com"
