@@ -1,10 +1,11 @@
 name = "registry-flow"
 main = "worker.js"
 compatibility_date = "2026-11-17"
-workers_dev = true
+# Wrangler enables workers.dev when the deployment has no custom domains.
 keep_vars = true
 
 [vars]
+DOMAIN = "workers.dev"
 BUFFER_MODE = "fixed"
 
 # Optional. Leave unset for the default public Docker Hub proxy.

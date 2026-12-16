@@ -1,0 +1,25 @@
+{
+  "name": "registry-flow",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "node deploy.mjs",
+    "test": "node --test worker.test.mjs test/deploy.test.mjs && workerd test test/streams.capnp"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DOMAIN": {
+        "description": "保留 workers.dev 使用默认地址，或填写 Cloudflare 托管的域名（例如 example.com）。将绑定 docker、ghcr、gcr、quay、k8s 五个子域名，请先确认它们未被占用。"
+      },
+      "DOCKERHUB_USERNAME": {
+        "description": "Docker Hub 用户名。该入口的访问者会共享你的拉取配额。"
+      },
+      "DOCKERHUB_TOKEN": {
+        "description": "Docker Hub 只读访问令牌（PAT）。请勿使用账号密码。"
+      }
+    }
+  }
+}

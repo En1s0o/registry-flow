@@ -1,7 +1,9 @@
 // RegistryFlow — public, pull-only OCI registry proxy for Cloudflare Workers.
-const dockerHub = "registry-1.docker.io";
+import { registries } from "./registries.mjs";
+
+const dockerHub = registries.docker;
 const knownHosts = new Set([
-  dockerHub, "ghcr.io", "gcr.io", "quay.io", "registry.k8s.io",
+  ...Object.values(registries),
   "auth.docker.io", "production.cloudflare.docker.com", "production.cloudfront.docker.com",
   "pkg-containers.githubusercontent.com", "cdn.registry.k8s.io", "storage.googleapis.com",
   "cdn.quay.io", "cdn01.quay.io", "cdn02.quay.io", "cdn03.quay.io",
@@ -13,17 +15,21 @@ function list(value) {
 }
 
 // An explicit mapping replaces the default entry points, including workers.dev.
-function registryURL(hostname, config) {
+function registryURL(hostname, config, domain = "workers.dev") {
   let host;
-  if (config === undefined) {
-    const local = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
-    if (!local && !hostname.endsWith(".workers.dev")) return;
-    host = dockerHub;
-  } else {
+  if (config !== undefined) {
     const map = typeof config === "string" ? JSON.parse(config) : config;
     if (!map || typeof map !== "object" || Array.isArray(map)) throw new Error("Invalid REGISTRIES");
     if (!Object.hasOwn(map, hostname)) return;
     host = map[hostname];
+  } else if (domain === "workers.dev") {
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+    if (!local && !hostname.endsWith(".workers.dev")) return;
+    host = dockerHub;
+  } else {
+    const label = hostname.split(".", 1)[0];
+    if (!Object.hasOwn(registries, label) || hostname !== label + "." + domain) return;
+    host = registries[label];
   }
   if (typeof host !== "string" || !host) throw new Error("Invalid registry host");
   const url = new URL("https://" + host);
@@ -227,7 +233,7 @@ async function handle(request, env) {
   const url = new URL(request.url);
   let target;
   try {
-    target = registryURL(url.hostname, env.REGISTRIES);
+    target = registryURL(url.hostname, env.REGISTRIES, env.DOMAIN);
   } catch {
     return failure(500, "Invalid registry configuration");
   }
