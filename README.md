@@ -7,7 +7,7 @@
 [![部署到 Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/En1s0o/registry-flow)
 
 1. 点击按钮，登录 Cloudflare，连接 Git 账号并指定新仓库和 Worker 名称。
-2. 模板只需设置 `DOMAIN`。保留 `workers.dev` 即可使用 Docker Hub。需要五个仓库入口时，填写[自定义域名](#自定义域名)，例如 `example.com`，不带协议、端口或路径。
+2. **推荐在 `DOMAIN` 中填写[自定义域名](#自定义域名推荐)**（如 `example.com`），自动绑定五个仓库入口。只需 Docker Hub 时，保留默认值 `workers.dev` 即可。
 3. 保留部署命令 `npm run deploy`，点击 **Deploy**。
 
 ## 配置 Docker Hub 认证（推荐）
@@ -39,9 +39,9 @@ docker pull registry-flow.example.workers.dev/hello-world:latest
 
 默认入口只代理 Docker Hub，单段镜像名自动补全 `library/`。
 
-### 自定义域名
+### 自定义域名（推荐）
 
-填写由 Cloudflare 托管的域名（如 `example.com`）后，部署脚本会绑定下列五个子域名，关闭默认 `workers.dev` 入口。根域名本身不会被绑定。
+填写由 Cloudflare 托管的域名，不带协议、端口或路径。以 `example.com` 为例，部署脚本会绑定下列五个子域名，关闭默认 `workers.dev` 入口。根域名本身不会被绑定。
 
 | 入口 | 上游 |
 | --- | --- |
