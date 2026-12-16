@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test, { afterEach } from "node:test";
-import { parseEnv } from "node:util";
+import { fileURLToPath } from "node:url";
 import { experimental_readRawConfig } from "wrangler";
 import { deploymentDomains } from "../registries.mjs";
 import worker from "../worker.js";
@@ -9,12 +12,37 @@ import worker from "../worker.js";
 const original = globalThis.fetch;
 afterEach(() => { globalThis.fetch = original; });
 
-test("the template shows the Docker Hub username as text and keeps only the token secret", () => {
+test("the template lists the domain, username and token in order without a separate secret prompt", () => {
   const { rawConfig } = experimental_readRawConfig({ config: "wrangler.toml" });
-  assert.deepEqual({ ...rawConfig.vars }, { DOCKERHUB_USERNAME: "-", DOMAIN: "workers.dev" });
-  const secrets = parseEnv(readFileSync(new URL("../.dev.vars.example", import.meta.url), "utf8"));
-  assert.deepEqual(Object.keys(secrets), ["DOCKERHUB_TOKEN"]);
-  assert.ok(secrets.DOCKERHUB_TOKEN === "-");
+  assert.deepEqual(Object.keys(rawConfig.vars), ["DOMAIN", "DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN"]);
+  assert.equal(rawConfig.vars.DOMAIN, "workers.dev");
+  assert.ok(rawConfig.vars.DOCKERHUB_USERNAME === "-" && rawConfig.vars.DOCKERHUB_TOKEN === "-");
+  for (const file of [".dev.vars.example", ".env.example"]) {
+    assert.equal(existsSync(new URL("../" + file, import.meta.url)), false);
+  }
+});
+
+test("Wrangler skips placeholders and deploys a provided token as a secret", t => {
+  const dir = mkdtempSync(join(tmpdir(), "registry-flow-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "worker.js"), "export default { fetch() { return new Response(); } };");
+  const script = fileURLToPath(new URL("../deploy.mjs", import.meta.url));
+  function preview(username, token) {
+    writeFileSync(join(dir, "wrangler.json"), JSON.stringify({
+      name: "registry-flow-test", main: "worker.js", compatibility_date: "2026-11-17",
+      vars: { DOMAIN: "workers.dev", DOCKERHUB_USERNAME: username, DOCKERHUB_TOKEN: token },
+    }));
+    return execFileSync(process.execPath, [script, "--dry-run"], {
+      cwd: dir, encoding: "utf8", env: { ...process.env, DOMAIN: "workers.dev", WRANGLER_SEND_METRICS: "false" },
+    });
+  }
+  const anonymous = preview("-", "-");
+  assert.match(anonymous, /env\.DOMAIN/);
+  assert.doesNotMatch(anonymous, /env\.DOCKERHUB_/);
+  const authenticated = preview("example", "mock-pat");
+  assert.match(authenticated, /env\.DOCKERHUB_USERNAME.*example/);
+  assert.match(authenticated, /env\.DOCKERHUB_TOKEN.*Secret/);
+  assert.doesNotMatch(authenticated, /mock-pat/);
 });
 
 test("default template accepts workers.dev and does not bind custom domains", async () => {

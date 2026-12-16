@@ -5,8 +5,10 @@ compatibility_date = "2026-11-17"
 keep_vars = true
 
 [vars]
-DOCKERHUB_USERNAME = "-"
 DOMAIN = "workers.dev"
+# Keep real credentials out of Git. Use npm run deploy to preserve dashboard bindings.
+DOCKERHUB_USERNAME = "-"
+DOCKERHUB_TOKEN = "-"
 
 # Optional. Leave unset for the default public Docker Hub proxy.
 # ALLOW_IPS = "192.0.2.1,2001:db8::1"

@@ -12,11 +12,11 @@
 | --- | --- | --- |
 | `DOMAIN` | `workers.dev` | 需要五个仓库入口时，填写 Cloudflare 托管的域名，如 `example.com`，不带协议、端口或路径 |
 | `DOCKERHUB_USERNAME` | `-` | 使用 Docker Hub 账号拉取时，填写用户名（明文） |
-| `DOCKERHUB_TOKEN` | `-` | 与用户名一起填写 Docker Hub 只读访问令牌（Secret） |
+| `DOCKERHUB_TOKEN` | `-` | Docker Hub 只读访问令牌（明文），建议保留 `-` |
 
-表单要求非空。匿名拉取时请保留两个 `-`，启用认证时请同时替换两项。保留部署命令 `npm run deploy`，点击 **Deploy**。
+**三个输入框都是明文，Cloudflare 会把填写的值写入新仓库的 Git 历史。** 建议保留两个 `-`，部署后再通过 [Cloudflare Secret](#账号与访问范围) 配置认证。请勿在表单中填写密码。
 
-Cloudflare 会将域名和用户名以明文写入新建的 Git 仓库，建议将仓库设为私有。令牌通过 Secret 保存，请勿将真实令牌写入 Git。
+表单要求非空。保留部署命令 `npm run deploy`，点击 **Deploy**。
 
 ### 默认地址
 
@@ -49,7 +49,12 @@ docker pull ghcr.example.com/home-assistant/home-assistant:stable
 
 ## 账号与访问范围
 
-部署后可在新仓库的 `wrangler.toml` 中修改 `DOCKERHUB_USERNAME`，在 Worker 的「设置 → 变量和机密」中更新 `DOCKERHUB_TOKEN`。两项都设为 `-` 即可恢复匿名拉取。只填一项会导致 Docker Hub 拉取失败。其他仓库始终匿名拉取。
+表单保留两个 `-` 时，新部署默认匿名拉取。要启用认证，打开 Worker 的「设置 → 变量和机密」，同时添加以下两项并保存部署。
+
+- `DOCKERHUB_USERNAME` 选「文本」，填写 Docker Hub 用户名。
+- `DOCKERHUB_TOKEN` 选「机密」，填写 Docker Hub 只读访问令牌（PAT）。
+
+`npm run deploy` 会跳过 `-`，保留控制台已有的配置。如果在表单中填写了 Token，脚本会将它作为 Secret 上传，但无法清除 Git 历史中的明文。要恢复匿名拉取，确保仓库中两项都为 `-`，并删除控制台中的两项配置。只配置一项会导致 Docker Hub 拉取失败。其他仓库始终匿名拉取。
 
 **启用认证后，所有能访问 Docker Hub 入口的人都会共享账号配额。** 仅供自用时，建议设置 `ALLOW_IPS`。只支持公开仓库的 GET 和 HEAD 请求，不支持推送或私有镜像。
 
@@ -81,7 +86,7 @@ npm run deploy
 
 ### 单独维护本地路由
 
-需要自行选择域名和仓库时，将 `wrangler.toml` 复制为 `wrangler.local.toml`。在副本中移除 `DOMAIN`，在 `[vars]` 之前加入域名绑定，并在末尾添加对应的上游映射。
+需要自行选择域名和仓库时，将 `wrangler.toml` 复制为 `wrangler.local.toml`。在副本中移除 `DOMAIN`、`DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，在 `[vars]` 之前加入域名绑定，并在末尾添加对应的上游映射。
 
 ```toml
 # 在 [vars] 之前
